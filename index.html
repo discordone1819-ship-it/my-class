@@ -20,7 +20,7 @@
   </script>
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <!-- OCR engine for timetable image reading -->
+  <!-- OCR engine for timetable & subject image reading -->
   <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -290,14 +290,15 @@
       <!-- 16 Independent Menu Items -->
       <nav id="sidebarNavList" class="flex-1 overflow-y-auto px-3 py-2 space-y-1 text-xs font-bold"></nav>
 
-      <!-- Bottom QA / Logout -->
+      <!-- Bottom Admin (Only visible for adisakjurak181zx@gmail.com) & Logout -->
       <div class="p-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
-        <button type="button" onclick="navigateTo('admin-qa')" class="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] font-bold text-slate-300 flex items-center justify-center gap-1.5 transition cursor-pointer">
+        <button id="adminSidebarBtn" type="button" onclick="navigateTo('admin-qa')" class="hidden flex-1 py-2 px-3 rounded-xl bg-amber-950/50 hover:bg-amber-900/60 border border-amber-700/60 text-[11px] font-bold text-amber-300 flex items-center justify-center gap-1.5 transition cursor-pointer">
           <i class="fa-solid fa-shield-halved text-amber-400"></i>
-          <span>QA ตรวจสอบเมนู</span>
+          <span>Admin ผู้ใช้งาน</span>
         </button>
-        <button type="button" onclick="logoutUser()" title="ออกจากระบบ" class="p-2 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-900/50 text-rose-400 text-xs transition cursor-pointer">
+        <button type="button" onclick="logoutUser()" title="ออกจากระบบ" class="flex-1 py-2 px-3 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-900/50 text-rose-400 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
           <i class="fa-solid fa-right-from-bracket"></i>
+          <span>ออกจากระบบ</span>
         </button>
       </div>
     </aside>
@@ -503,7 +504,7 @@
         </div>
       </section>
 
-      <!-- PAGE 4: MY SUBJECTS -->
+      <!-- PAGE 4: MY SUBJECTS (อัปโหลดรูปแคปวิชา/หน่วยกิต/รหัสวิชา ให้ AI เพิ่มอัตโนมัติ + แก้ไขได้) -->
       <section id="page-subjects" class="page-section hidden space-y-5">
         <div class="panel-card rounded-3xl p-5 sm:p-6 space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -512,28 +513,42 @@
                 <i class="fa-solid fa-book-open text-sky-400"></i>
                 <span>วิชาเรียนของฉัน</span>
               </h2>
-              <p class="text-xs text-slate-400 mt-1">เริ่มต้น 0 วิชา — เพิ่ม แก้ไข หรือลบรายวิชาของเทอมนี้ได้อิสระ</p>
+              <p class="text-xs text-slate-400 mt-1">แคปรูปตารางวิชา/รหัสวิชา/หน่วยกิต แล้วกด "AI อ่านรูปเพิ่มวิชา" หรือกรอกและแก้ไขเองได้ทุกวิชา</p>
             </div>
-            <button type="button" onclick="clearAllSubjects()" class="px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900 border border-rose-800 text-rose-300 text-xs font-bold cursor-pointer">
-              ล้างรายวิชาทั้งหมด
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <label class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold flex items-center gap-2 cursor-pointer shrink-0">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>AI อ่านรูปเพิ่มวิชา</span>
+                <input type="file" accept="image/*" onchange="handleSubjectImageAI(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="clearAllSubjects()" class="px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900 border border-rose-800 text-rose-300 text-xs font-bold cursor-pointer">
+                ล้างรายวิชาทั้งหมด
+              </button>
+            </div>
           </div>
-          <form id="subjectForm" onsubmit="saveSubjectItem(event)" class="panel-subcard rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+
+          <div id="subjectOcrStatusBar" class="hidden panel-subcard rounded-2xl p-3.5 flex items-center justify-between gap-3 border border-indigo-500/40 text-xs">
+            <span id="subjectOcrStatusText" class="text-sky-300 font-bold">กำลังประมวลผลรูปภาพรายวิชา...</span>
+            <button type="button" onclick="document.getElementById('subjectOcrStatusBar').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+
+          <!-- ฟอร์มเพิ่ม/แก้ไขวิชา (ไม่มีช่องอาจารย์ผู้สอน ตามคำสั่ง) -->
+          <form id="subjectForm" onsubmit="saveSubjectItem(event)" class="panel-subcard rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <input type="hidden" id="editSubjectId" value="" />
-            <input type="text" id="subjCode" required placeholder="รหัสวิชา (เช่น MA101)" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <input type="text" id="subjCode" required placeholder="รหัสวิชา (เช่น 00100103)" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
             <input type="text" id="subjName" required placeholder="ชื่อรายวิชา" class="lg:col-span-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
             <input type="number" id="subjCredits" step="0.5" min="0.5" max="12" value="3" required placeholder="หน่วยกิต" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-            <input type="text" id="subjRoom" placeholder="อาจารย์ / ห้องเรียน" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
             <div class="flex gap-2">
               <input type="color" id="subjColor" value="#38bdf8" title="สีประจำวิชา" class="w-10 h-9 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer" />
               <button type="submit" id="subjSubmitBtn" class="flex-1 py-2 px-3 rounded-xl theme-bg-primary text-white text-xs font-extrabold cursor-pointer">+ เพิ่มวิชา</button>
             </div>
           </form>
+
           <div id="subjectsListGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </div>
       </section>
 
-      <!-- PAGE 5: TIMETABLE & AI IMAGE READER -->
+      <!-- PAGE 5: TIMETABLE & AI IMAGE READER (แสดงเป็นตารางเรียนจริง + AI อ่านรูปเข้าตารางอัตโนมัติ + แก้ไขได้ตลอด) -->
       <section id="page-timetable" class="page-section hidden space-y-5">
         <div class="panel-card rounded-3xl p-5 sm:p-6 space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -542,15 +557,23 @@
                 <i class="fa-solid fa-calendar-days text-sky-400"></i>
                 <span>ตารางเรียน & AI อ่านรูป</span>
               </h2>
-              <p class="text-xs text-slate-400 mt-1">เพิ่มคาบเรียนรายสัปดาห์ หรืออัปโหลดรูปตารางเรียนให้ช่วยอ่านข้อความอัตโนมัติ</p>
+              <p class="text-xs text-slate-400 mt-1">แคปรูปตารางเรียนแล้วกด "AI อ่านรูปตารางเรียน" ระบบจะจัดลงตารางเรียนจริงให้อัตโนมัติ และแก้ไขได้ตลอดเวลา</p>
             </div>
-            <label class="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold flex items-center gap-2 cursor-pointer shrink-0">
-              <i class="fa-solid fa-camera"></i>
-              <span>AI อ่านรูปตารางเรียน</span>
-              <input type="file" accept="image/*" onchange="handleTimetableImageAI(event)" class="hidden" />
-            </label>
+            <div class="flex flex-wrap gap-2">
+              <label class="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold flex items-center gap-2 cursor-pointer shrink-0">
+                <i class="fa-solid fa-camera"></i>
+                <span>AI อ่านรูปตารางเรียน</span>
+                <input type="file" accept="image/*" onchange="handleTimetableImageAI(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="clearAllTimetable()" class="px-3.5 py-2 rounded-2xl bg-rose-950/60 hover:bg-rose-900 border border-rose-800 text-rose-300 text-xs font-bold cursor-pointer">
+                ล้างตารางเรียน
+              </button>
+            </div>
           </div>
-          <form onsubmit="addTimetableSlot(event)" class="panel-subcard rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+
+          <!-- ฟอร์มเพิ่ม/แก้ไขคาบเรียน -->
+          <form id="timetableForm" onsubmit="addTimetableSlot(event)" class="panel-subcard rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5">
+            <input type="hidden" id="editTimetableId" value="" />
             <select id="ttDay" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
               <option value="จันทร์">วันจันทร์</option>
               <option value="อังคาร">วันอังคาร</option>
@@ -558,20 +581,29 @@
               <option value="พฤหัสบดี">วันพฤหัสบดี</option>
               <option value="ศุกร์">วันศุกร์</option>
               <option value="เสาร์">วันเสาร์</option>
+              <option value="อาทิตย์">วันอาทิตย์</option>
             </select>
-            <input type="text" id="ttTime" required placeholder="เวลา (เช่น 09:00 - 11:00)" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-            <input type="text" id="ttSubject" required placeholder="ชื่อวิชา" class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-            <button type="submit" class="py-2 px-3 rounded-xl theme-bg-primary text-white text-xs font-extrabold cursor-pointer">+ เพิ่มคาบเรียน</button>
+            <input type="text" id="ttTime" required placeholder="เวลา (เช่น 09:00-12:00)" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <input type="text" id="ttSubject" required placeholder="รหัสวิชา / ชื่อวิชา" class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <input type="text" id="ttRoom" placeholder="ห้องเรียน / กลุ่ม (ถ้ามี)" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <button type="submit" id="ttSubmitBtn" class="py-2 px-3 rounded-xl theme-bg-primary text-white text-xs font-extrabold cursor-pointer">+ เพิ่มคาบเรียน</button>
           </form>
-          <div id="timetableOcrPanel" class="hidden panel-subcard rounded-2xl p-4 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <strong class="text-xs text-sky-300">ข้อความที่อ่านได้จากรูปตารางเรียน (ตรวจทานก่อนเพิ่มคาบ)</strong>
-              <span id="timetableOcrStatus" class="text-[10px] text-slate-400"></span>
-            </div>
-            <textarea id="timetableOcrText" rows="6" readonly class="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200"></textarea>
-            <p class="text-[11px] text-amber-300">หมายเหตุ: OCR อาจอ่านวัน เวลา หรือชื่อวิชาผิด กรุณาตรวจสอบและเพิ่มคาบเรียนผ่านแบบฟอร์มด้านบนด้วยตนเอง</p>
+
+          <div id="timetableOcrPanel" class="hidden panel-subcard rounded-2xl p-3.5 flex items-center justify-between gap-2 border border-sky-500/40">
+            <span id="timetableOcrStatus" class="text-xs font-bold text-sky-300">กำลังประมวลผลรูปภาพตารางเรียน...</span>
+            <button type="button" onclick="document.getElementById('timetableOcrPanel').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-xmark"></i></button>
           </div>
-          <div id="timetableGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+          <!-- ตารางเรียนจริง (Visual Schedule Table) -->
+          <div class="overflow-x-auto rounded-2xl border border-slate-700/80 bg-slate-950/60">
+            <div id="timetableVisualTable"></div>
+          </div>
+
+          <!-- รายการคาบเรียนแบบการ์ดสำหรับกดแก้ไข/ลบรายคาบ -->
+          <div class="space-y-2">
+            <div class="text-xs font-extrabold text-slate-300">รายการคาบเรียนทั้งหมด (คลิกไอคอนดินสอเพื่อแก้ไขหาก AI อ่านผิด):</div>
+            <div id="timetableGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
         </div>
       </section>
 
@@ -845,15 +877,23 @@
         </div>
       </section>
 
-      <!-- PAGE 12: NEWS CENTER 5 CATEGORIES -->
+      <!-- PAGE 12: NEWS CENTER (6 หมวดหมู่รวมกีฬา + ปุ่มรีเฟรชข่าวใหม่ตลอดเวลา + 5W1H ละเอียด) -->
       <section id="page-news" class="page-section hidden space-y-5">
         <div class="panel-card rounded-3xl p-5 sm:p-6 space-y-5">
-          <div>
-            <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
-              <i class="fa-solid fa-newspaper text-sky-400"></i>
-              <span>ศูนย์รวมข่าว 5 แบบ</span>
-            </h2>
-            <p class="text-xs text-slate-400 mt-1">คลิกที่ข่าวเพื่ออ่านบทวิเคราะห์เจาะลึกแบบ 5W1H (ใคร ทำอะไร ที่ไหน เมื่อไหร่ ทำไม อย่างไร)</p>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
+                <i class="fa-solid fa-newspaper text-sky-400"></i>
+                <span>ศูนย์รวมข่าว 6 หมวดหมู่ (รวมข่าวกีฬา)</span>
+              </h2>
+              <p class="text-xs text-slate-400 mt-1">
+                คลิกที่ข่าวเพื่ออ่านบทวิเคราะห์เจาะลึกแบบ 5W1H • อัปเดตล่าสุด: <span id="newsLastUpdated" class="text-emerald-400 font-bold">เมื่อสักครู่</span>
+              </p>
+            </div>
+            <button type="button" onclick="refreshNewsFeed()" class="px-4 py-2.5 rounded-2xl theme-bg-primary text-white text-xs font-extrabold flex items-center gap-2 shrink-0 shadow-lg cursor-pointer">
+              <i id="newsRefreshIcon" class="fa-solid fa-arrows-rotate"></i>
+              <span>รีเฟรชข่าวใหม่</span>
+            </button>
           </div>
           <div class="flex flex-wrap gap-2" id="newsCategoryTabs"></div>
           <div id="newsCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -967,27 +1007,45 @@
         </div>
       </section>
 
-      <!-- PAGE 17: QA MENU CHECK -->
+      <!-- PAGE 17: ADMIN DASHBOARD (เฉพาะ adisakjurak181zx@gmail.com) -->
       <section id="page-admin-qa" class="page-section hidden space-y-5">
         <div class="panel-card rounded-3xl p-5 sm:p-6 space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
                 <i class="fa-solid fa-shield-halved text-amber-400"></i>
-                <span>QA ตรวจสอบโครงสร้างเมนู</span>
+                <span>Admin Dashboard — รายชื่อผู้เข้าใช้งานระบบ</span>
               </h2>
-              <p class="text-xs text-slate-400 mt-1">ตรวจสอบว่าเมนูทั้ง 16 หน้ามีหน้าเว็บและฟังก์ชันหลักครบถ้วน</p>
+              <p class="text-xs text-slate-400 mt-1">สิทธิ์ผู้ดูแลระบบสำหรับ <strong class="text-amber-300">adisakjurak181zx@gmail.com</strong></p>
             </div>
             <button type="button" onclick="run100CycleQaStressTest()" class="px-4 py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold cursor-pointer">
               <i class="fa-solid fa-play mr-1"></i> ตรวจสอบโครงสร้างเมนู
             </button>
           </div>
-          <div id="qaResultsBox" class="panel-subcard rounded-2xl p-4 text-xs space-y-2">
-            <div class="font-bold text-slate-300">กดปุ่ม "ตรวจสอบโครงสร้างเมนู" เพื่อตรวจสอบความถูกต้องของทุกหน้า</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="panel-subcard rounded-2xl p-4">
+              <div class="text-[11px] text-slate-400">ผู้ใช้งานทั้งหมดในระบบ</div>
+              <div id="adminTotalUsersCount" class="text-2xl font-extrabold text-sky-400">0</div>
+            </div>
+            <div class="panel-subcard rounded-2xl p-4">
+              <div class="text-[11px] text-slate-400">ผู้ใช้งาน Google Sign-In</div>
+              <div id="adminGoogleUsersCount" class="text-2xl font-extrabold text-emerald-400">0</div>
+            </div>
+            <div class="panel-subcard rounded-2xl p-4">
+              <div class="text-[11px] text-slate-400">จำนวนครั้งที่เข้าสู่ระบบรวม</div>
+              <div id="adminLoginLogsCount" class="text-2xl font-extrabold text-amber-400">0</div>
+            </div>
           </div>
           <div>
-            <h3 class="text-sm font-extrabold text-white mb-2">บัญชีที่บันทึกในเบราว์เซอร์นี้</h3>
+            <h3 class="text-sm font-extrabold text-white mb-2">บัญชีผู้ใช้งานทั้งหมดที่เข้ามาใช้งาน</h3>
             <div id="adminUsersList" class="space-y-2 text-xs"></div>
+          </div>
+          <div>
+            <h3 class="text-sm font-extrabold text-white mb-2">ประวัติการเข้าสู่ระบบล่าสุด (Access Logs)</h3>
+            <div id="adminAccessLogsList" class="space-y-2 text-xs max-h-72 overflow-y-auto"></div>
+          </div>
+          <div id="qaResultsBox" class="panel-subcard rounded-2xl p-4 text-xs space-y-2">
+            <div class="font-bold text-slate-300">กดปุ่ม "ตรวจสอบโครงสร้างเมนู" เพื่อตรวจสอบความถูกต้องของทุกหน้า</div>
           </div>
         </div>
       </section>
@@ -998,7 +1056,7 @@
   <!-- MODALS                                                                -->
   <!-- ===================================================================== -->
   <div id="modalBackdrop" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <!-- Quick Check-In Modal -->
+    <!-- Quick Check-In Modal (ใช้เลื่อนเลือกวิชาจากวิชาเรียนของฉัน) -->
     <div id="modalCheckin" class="hidden w-full max-w-md panel-card rounded-3xl p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-extrabold text-white flex items-center gap-2">
@@ -1009,8 +1067,9 @@
       </div>
       <form onsubmit="submitCheckinRecord(event)" class="space-y-3">
         <div>
-          <label class="block text-xs font-bold text-slate-300 mb-1">รายวิชาที่เข้าเรียน</label>
-          <input type="text" id="checkinSubjectInput" required placeholder="เช่น คณิตศาสตร์ / ภาษาอังกฤษ" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          <label class="block text-xs font-bold text-slate-300 mb-1">เลือกรายวิชาที่เข้าเรียน</label>
+          <select id="checkinSubjectSelect" onchange="toggleCustomSubjectField('checkin')" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-white"></select>
+          <input type="text" id="checkinSubjectCustom" placeholder="พิมพ์ชื่อวิชาเพิ่มเติม..." class="hidden mt-2 w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-300 mb-1">หมายเหตุ / หัวข้อที่เรียน</label>
@@ -1024,7 +1083,7 @@
       </form>
     </div>
 
-    <!-- Quick Absence / Leave Modal -->
+    <!-- Quick Absence / Leave Modal (ใช้เลื่อนเลือกวิชาจากวิชาเรียนของฉัน) -->
     <div id="modalAbsence" class="hidden w-full max-w-md panel-card rounded-3xl p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-extrabold text-white flex items-center gap-2">
@@ -1043,8 +1102,9 @@
           </select>
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-300 mb-1">รายวิชา / วันที่</label>
-          <input type="text" id="absenceSubjectInput" required placeholder="เช่น วิชาฟิสิกส์ (คาบเช้า)" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          <label class="block text-xs font-bold text-slate-300 mb-1">เลือกรายวิชา</label>
+          <select id="absenceSubjectSelect" onchange="toggleCustomSubjectField('absence')" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-white"></select>
+          <input type="text" id="absenceSubjectCustom" placeholder="พิมพ์ชื่อวิชา / วันที่..." class="hidden mt-2 w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-300 mb-1">เหตุผล</label>
@@ -1064,6 +1124,7 @@
         <div><span class="text-slate-400">ชื่อผู้ใช้:</span> <strong id="accModalName" class="text-white"></strong></div>
         <div><span class="text-slate-400">อีเมล:</span> <strong id="accModalEmail" class="text-sky-400"></strong></div>
         <div><span class="text-slate-400">ช่องทาง:</span> <strong id="accModalProvider" class="text-emerald-400"></strong></div>
+        <div id="accModalAdminBadge" class="hidden pt-1"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">👑 ผู้ดูแลระบบ (Admin)</span></div>
       </div>
       <div class="flex gap-2">
         <button type="button" onclick="closeAllModals(); navigateTo('customize');" class="flex-1 py-2.5 rounded-xl theme-bg-primary text-white text-xs font-extrabold cursor-pointer">ตกแต่งสีธีม</button>
@@ -1071,17 +1132,21 @@
       </div>
     </div>
 
-    <!-- 5W1H News Reader Modal -->
-    <div id="modalNews5W1H" class="hidden w-full max-w-xl panel-card rounded-3xl p-6 space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto">
+    <!-- 5W1H News Reader Modal (ละเอียด) -->
+    <div id="modalNews5W1H" class="hidden w-full max-w-2xl panel-card rounded-3xl p-6 space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto">
       <div class="flex items-start justify-between gap-3">
         <div>
-          <span id="newsModalCat" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold theme-bg-primary text-white"></span>
-          <h3 id="newsModalTitle" class="text-lg font-extrabold text-white mt-1.5"></h3>
+          <div class="flex items-center gap-2">
+            <span id="newsModalCat" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold theme-bg-primary text-white"></span>
+            <span id="newsModalTime" class="text-[11px] text-slate-400"></span>
+          </div>
+          <h3 id="newsModalTitle" class="text-lg font-extrabold text-white mt-1.5 leading-snug"></h3>
         </div>
         <button type="button" onclick="closeAllModals()" class="text-slate-400 hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <p id="newsModalSummary" class="text-xs text-slate-300 leading-relaxed"></p>
-      <div id="newsModal5W1HGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
+      <p id="newsModalSummary" class="text-xs text-slate-200 leading-relaxed bg-slate-900/70 p-3.5 rounded-2xl border border-slate-800"></p>
+      <div class="text-xs font-extrabold text-sky-400">บทวิเคราะห์เจาะลึก 5W1H อย่างละเอียด:</div>
+      <div id="newsModal5W1HGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
     </div>
   </div>
 
@@ -1092,6 +1157,9 @@
   <!-- JAVASCRIPT APPLICATION ENGINE                                         -->
   <!-- ===================================================================== -->
   <script>
+    const ADMIN_EMAIL = 'adisakjurak181zx@gmail.com';
+    const ACCESS_LOGS_KEY = 'myclass_v3_access_logs';
+
     /* 1. MULTI-LANGUAGE DICTIONARY */
     const I18N = {
       th: { appSubtitle: 'ระบบบันทึกการเรียนของฉัน', accountBtn: 'บัญชี', quickCheckin: 'ติ๊กเข้าเรียน + แนบรูปหลักฐาน', quickAbsence: 'บันทึกขาดเรียน / วันลา' },
@@ -1180,7 +1248,7 @@
       if (!silent) showToast(`เลือกโหมด: ${meta.name}`);
     }
 
-    /* 3. CRYPTO & WORKSPACE STORAGE */
+    /* 3. CRYPTO, WORKSPACE STORAGE & ADMIN ACCESS LOGS */
     async function hashPasswordSha256(plainText) {
       const enc = new TextEncoder().encode(plainText);
       const buf = await crypto.subtle.digest('SHA-256', enc);
@@ -1194,11 +1262,42 @@
     let generatedOtpCode = null;
     let pendingOtpEmail = null;
 
+    function isAdminUser() {
+      return Boolean(currentUser && currentUser.email && currentUser.email.toLowerCase() === ADMIN_EMAIL);
+    }
     function getUsersRegistry() {
       try { return JSON.parse(localStorage.getItem(USERS_REGISTRY_KEY) || '{}'); } catch { return {}; }
     }
     function saveUsersRegistry(reg) {
       localStorage.setItem(USERS_REGISTRY_KEY, JSON.stringify(reg));
+    }
+    function getAccessLogs() {
+      try { return JSON.parse(localStorage.getItem(ACCESS_LOGS_KEY) || '[]'); } catch { return []; }
+    }
+    function recordUserAccessLog(user) {
+      if (!user || !user.email) return;
+      const nowStr = new Date().toLocaleString('th-TH');
+      const reg = getUsersRegistry();
+      const email = user.email.toLowerCase();
+      reg[email] = {
+        ...(reg[email] || {}),
+        email,
+        name: user.name || email.split('@')[0],
+        provider: user.provider || reg[email]?.provider || 'Email/Password',
+        lastLogin: nowStr,
+        loginCount: (reg[email]?.loginCount || 0) + 1
+      };
+      saveUsersRegistry(reg);
+
+      const logs = getAccessLogs();
+      logs.unshift({
+        id: Date.now() + Math.random(),
+        email,
+        name: reg[email].name,
+        provider: reg[email].provider,
+        timestamp: nowStr
+      });
+      localStorage.setItem(ACCESS_LOGS_KEY, JSON.stringify(logs.slice(0, 200)));
     }
     function getDefaultUserWorkspace() {
       return {
@@ -1253,7 +1352,7 @@
       const email = document.getElementById('regEmail').value.trim().toLowerCase();
       const pass = document.getElementById('regPassword').value;
       const reg = getUsersRegistry();
-      if (reg[email]) {
+      if (reg[email] && reg[email].passHash) {
         showToast('อีเมลนี้ถูกลงทะเบียนแล้ว กรุณาเข้าสู่ระบบ');
         switchAuthTab('login');
         document.getElementById('loginEmail').value = email;
@@ -1344,11 +1443,19 @@
 
     function enterWorkspace(user) {
       currentUser = user;
+      recordUserAccessLog(user);
       userData = loadUserWorkspace(user.email);
       document.getElementById('authView').classList.add('hidden');
       document.getElementById('mainAppShell').classList.remove('hidden');
       document.getElementById('sidebarUserEmail').textContent = user.email;
       document.getElementById('dashUserName').textContent = user.name;
+
+      // แสดงปุ่ม Admin เฉพาะอีเมล adisakjurak181zx@gmail.com
+      const adminBtn = document.getElementById('adminSidebarBtn');
+      if (adminBtn) {
+        adminBtn.classList.toggle('hidden', !isAdminUser());
+      }
+
       applyColorTheme(userData.theme || 'indigo', true);
       selectMascotMode(userData.mascot || 'none', true);
       renderAllModules();
@@ -1384,7 +1491,7 @@
         { id: 'slides',     label: 'สร้างสไลด์ AI (5 แบบ)', icon: 'fa-solid fa-display', iconColor: 'text-slate-300' },
         { id: 'bgremove',   label: 'ลบพื้นหลังภาพ (AI & ระบาย)', icon: 'fa-solid fa-eraser', iconColor: 'text-slate-300' },
         { id: 'gpa',        label: 'คำนวณ GPA & หน่วยกิต AI', icon: 'fa-solid fa-calculator', iconColor: 'text-slate-300' },
-        { id: 'news',       label: 'ศูนย์รวมข่าว 5 แบบ', icon: 'fa-regular fa-newspaper', iconColor: 'text-slate-300' },
+        { id: 'news',       label: 'ศูนย์รวมข่าว 6 หมวดหมู่', icon: 'fa-regular fa-newspaper', iconColor: 'text-slate-300' },
         { id: 'attendance', label: 'เข้าเรียน & หลักฐาน', icon: 'fa-solid fa-user-check', iconColor: 'text-emerald-400', count: d.attendance.length, countColor: 'bg-emerald-500/20 text-emerald-300' },
         { id: 'notes',      label: 'โน๊ต & สรุปสอบ AI', icon: 'fa-regular fa-note-sticky', iconColor: 'text-slate-300', count: d.notes.length },
         { id: 'absence',    label: 'ประวัติขาด/ลา', icon: 'fa-solid fa-clock-rotate-left', iconColor: 'text-slate-300', count: d.absences.length },
@@ -1423,6 +1530,10 @@
         document.getElementById('authView').classList.remove('hidden');
         return;
       }
+      if (pageId === 'admin-qa' && !isAdminUser()) {
+        showToast('หน้านี้สงวนสิทธิ์เฉพาะผู้ดูแลระบบเท่านั้น');
+        return;
+      }
       currentPageId = pageId;
       document.querySelectorAll('.page-section').forEach(sec => sec.classList.add('hidden'));
       const target = document.getElementById(`page-${pageId}`);
@@ -1441,7 +1552,56 @@
       backdrop.classList.toggle('hidden', !nextState);
     }
 
-    /* 6. MODALS & QUICK ACTIONS */
+    /* 6. MODALS & QUICK ACTIONS (เลือกวิชาแบบ Dropdown) */
+    function populateSubjectDropdowns() {
+      const options = [];
+      const seen = new Set();
+      (userData?.subjects || []).forEach(s => {
+        const label = `${s.code ? s.code + ' - ' : ''}${s.name}`;
+        if (!seen.has(label)) {
+          seen.add(label);
+          options.push(label);
+        }
+      });
+      (userData?.timetable || []).forEach(t => {
+        if (t.subject && !seen.has(t.subject)) {
+          seen.add(t.subject);
+          options.push(t.subject);
+        }
+      });
+
+      ['checkin', 'absence'].forEach(prefix => {
+        const sel = document.getElementById(`${prefix}SubjectSelect`);
+        const customInput = document.getElementById(`${prefix}SubjectCustom`);
+        if (!sel) return;
+        let html = '';
+        if (options.length) {
+          html += `<option value="">-- เลือกวิชาจากรายการของคุณ --</option>`;
+          html += options.map(opt => `<option value="${opt.replace(/"/g, '&quot;')}">${opt}</option>`).join('');
+          html += `<option value="__CUSTOM__">+ พิมพ์ชื่อวิชาอื่นเอง...</option>`;
+        } else {
+          html += `<option value="__CUSTOM__">ยังไม่มีรายวิชา (พิมพ์ชื่อวิชาเอง)</option>`;
+        }
+        sel.innerHTML = html;
+        if (options.length) {
+          sel.value = options[0];
+          customInput.classList.add('hidden');
+          customInput.required = false;
+        } else {
+          sel.value = '__CUSTOM__';
+          customInput.classList.remove('hidden');
+          customInput.required = true;
+        }
+      });
+    }
+    function toggleCustomSubjectField(prefix) {
+      const sel = document.getElementById(`${prefix}SubjectSelect`);
+      const customInput = document.getElementById(`${prefix}SubjectCustom`);
+      const isCustom = sel.value === '__CUSTOM__';
+      customInput.classList.toggle('hidden', !isCustom);
+      customInput.required = isCustom;
+      if (isCustom) customInput.focus();
+    }
     function openModalById(id) {
       document.getElementById('modalBackdrop').classList.remove('hidden');
       ['modalCheckin', 'modalAbsence', 'modalAccount', 'modalNews5W1H'].forEach(m => {
@@ -1452,6 +1612,7 @@
       document.getElementById('modalBackdrop').classList.add('hidden');
     }
     function openQuickModal(type) {
+      populateSubjectDropdowns();
       if (type === 'checkin') openModalById('modalCheckin');
       if (type === 'absence') openModalById('modalAbsence');
     }
@@ -1460,11 +1621,19 @@
       document.getElementById('accModalName').textContent = currentUser.name;
       document.getElementById('accModalEmail').textContent = currentUser.email;
       document.getElementById('accModalProvider').textContent = currentUser.provider || 'Email';
+      document.getElementById('accModalAdminBadge').classList.toggle('hidden', !isAdminUser());
       openModalById('modalAccount');
     }
     function submitCheckinRecord(e) {
       e.preventDefault();
-      const subj = document.getElementById('checkinSubjectInput').value.trim();
+      const selVal = document.getElementById('checkinSubjectSelect').value;
+      const subj = selVal === '__CUSTOM__'
+        ? document.getElementById('checkinSubjectCustom').value.trim()
+        : selVal;
+      if (!subj) {
+        showToast('กรุณาเลือกรายวิชาที่เข้าเรียน');
+        return;
+      }
       const note = document.getElementById('checkinNoteInput').value.trim();
       const file = document.getElementById('checkinProofFile').files[0];
       const saveRecord = (imgDataUrl) => {
@@ -1520,7 +1689,14 @@
     function submitAbsenceRecord(e) {
       e.preventDefault();
       const type = document.getElementById('absenceTypeInput').value;
-      const subject = document.getElementById('absenceSubjectInput').value.trim();
+      const selVal = document.getElementById('absenceSubjectSelect').value;
+      const subject = selVal === '__CUSTOM__'
+        ? document.getElementById('absenceSubjectCustom').value.trim()
+        : selVal;
+      if (!subject) {
+        showToast('กรุณาเลือกรายวิชา');
+        return;
+      }
       const reason = document.getElementById('absenceReasonInput').value.trim();
       userData.absences.unshift({ id: Date.now(), type, subject, reason, timestamp: new Date().toLocaleString('th-TH') });
       saveUserWorkspace();
@@ -1759,22 +1935,119 @@
       showToast('ลบไฟล์เรียบร้อยแล้ว');
     }
 
-    /* 9. MY SUBJECTS */
+    /* 9. MY SUBJECTS (ไม่มีอาจารย์ผู้สอน + AI อ่านรูปภาพรายวิชาอัตโนมัติ + แก้ไขได้) */
+    const SUBJECT_PALETTE = ['#38bdf8', '#34d399', '#a78bfa', '#f472b6', '#fbbf24', '#60a5fa', '#2dd4bf', '#fb7185'];
+
+    function parseSubjectsFromOcrText(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const extracted = [];
+      const seenCodes = new Set();
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        // จับรหัสวิชา 6-9 หลัก หรือรหัสตัวอักษร+ตัวเลข เช่น 00100103, 02201114, CS101
+        const codeMatch = line.match(/\b(\d{6,9}|[A-Za-z]{2,4}\d{3,5})\b/);
+        if (!codeMatch) continue;
+        const code = codeMatch[1];
+        if (seenCodes.has(code)) continue;
+
+        let rest = line.replace(code, '').trim();
+        // ตัดคอลัมน์กลุ่ม/สอบท้ายบรรทัดออก (เช่น 17 - (L) 25 มี.ค. ...)
+        rest = rest.replace(/\s+\d{1,2}\s+[-–].*$/, '').replace(/\s+\(L\).*$/, '').trim();
+
+        // ถ้าบรรทัดถัดไปเป็นชื่อวิชาภาษาไทยต่อจากภาษาอังกฤษ
+        if (i + 1 < lines.length && !/\b(\d{6,9}|[A-Za-z]{2,4}\d{3,5})\b/.test(lines[i + 1])) {
+          const nextLine = lines[i + 1].replace(/\s+\d{1,2}\s+[-–].*$/, '').trim();
+          if (nextLine && nextLine.length > 2 && !/^ตาราง|รหัสวิชา|ชื่อรายวิชา|กลุ่ม|สอบ/.test(nextLine)) {
+            rest = rest ? `${rest} ${nextLine}` : nextLine;
+          }
+        }
+
+        // ตรวจจับหน่วยกิตในวงเล็บ เช่น (3) หรือ (2) หรือเลขหน่วยกิต
+        const creditMatch = line.match(/\((\d(?:\.\d)?)\)/) || rest.match(/\b([1-4])\s*หน่วยกิต/);
+        const credits = creditMatch ? parseFloat(creditMatch[1]) : 3;
+        const cleanName = rest.replace(/\(\d(?:\.\d)?\)/g, '').replace(/\s{2,}/g, ' ').trim();
+
+        if (cleanName.length >= 2) {
+          seenCodes.add(code);
+          extracted.push({
+            id: Date.now() + Math.random(),
+            code,
+            name: cleanName,
+            credits,
+            color: SUBJECT_PALETTE[extracted.length % SUBJECT_PALETTE.length]
+          });
+        }
+      }
+      return extracted;
+    }
+
+    async function handleSubjectImageAI(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const statusBar = document.getElementById('subjectOcrStatusBar');
+      const statusText = document.getElementById('subjectOcrStatusText');
+      statusBar.classList.remove('hidden');
+      statusText.textContent = 'กำลังให้ AI อ่านรหัสวิชา ชื่อวิชา และหน่วยกิตจากรูปภาพ...';
+
+      if (!window.Tesseract || typeof window.Tesseract.recognize !== 'function') {
+        statusText.textContent = 'ไม่สามารถโหลดระบบ AI OCR ได้ กรุณาตรวจสอบอินเทอร์เน็ต';
+        e.target.value = '';
+        return;
+      }
+
+      try {
+        const result = await window.Tesseract.recognize(file, 'tha+eng', {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              statusText.textContent = `AI กำลังอ่านรายวิชาจากรูปภาพ... ${Math.round((m.progress || 0) * 100)}%`;
+            }
+          }
+        });
+        const rawText = (result.data && result.data.text) || '';
+        const parsedSubjects = parseSubjectsFromOcrText(rawText);
+
+        if (!parsedSubjects.length) {
+          statusText.textContent = 'AI ไม่พบรหัสวิชาในรูปภาพ ลองแคปภาพให้เห็นรหัสวิชาและชื่อวิชาชัดเจนขึ้น';
+          showToast('ไม่พบข้อมูลรายวิชาในรูปภาพ');
+          return;
+        }
+
+        let addedCount = 0;
+        parsedSubjects.forEach(item => {
+          const exists = userData.subjects.some(s => s.code === item.code);
+          if (!exists) {
+            userData.subjects.push(item);
+            addedCount++;
+          }
+        });
+
+        saveUserWorkspace();
+        renderSubjectsList();
+        statusText.textContent = `AI เพิ่มรายวิชาสำเร็จ ${addedCount} วิชา (หากชื่อวิชาหรือหน่วยกิตคลาดเคลื่อน กดปุ่มดินสอเพื่อแก้ไขได้ทันที)`;
+        showToast(`AI เพิ่มรายวิชาให้อัตโนมัติ ${addedCount} วิชา!`);
+      } catch {
+        statusText.textContent = 'เกิดข้อผิดพลาดในการอ่านรูปภาพ กรุณาลองใหม่อีกครั้ง';
+        showToast('อ่านรูปภาพรายวิชาไม่สำเร็จ');
+      } finally {
+        e.target.value = '';
+      }
+    }
+
     function saveSubjectItem(e) {
       e.preventDefault();
       const editId = document.getElementById('editSubjectId').value;
       const code = document.getElementById('subjCode').value.trim();
       const name = document.getElementById('subjName').value.trim();
       const credits = parseFloat(document.getElementById('subjCredits').value) || 3;
-      const room = document.getElementById('subjRoom').value.trim();
       const color = document.getElementById('subjColor').value;
       if (editId) {
-        userData.subjects = userData.subjects.map(s => s.id == editId ? { ...s, code, name, credits, room, color } : s);
+        userData.subjects = userData.subjects.map(s => s.id == editId ? { ...s, code, name, credits, color } : s);
         document.getElementById('editSubjectId').value = '';
         document.getElementById('subjSubmitBtn').textContent = '+ เพิ่มวิชา';
         showToast('แก้ไขรายวิชาเรียบร้อยแล้ว');
       } else {
-        userData.subjects.push({ id: Date.now(), code, name, credits, room, color });
+        userData.subjects.push({ id: Date.now(), code, name, credits, color });
         showToast('เพิ่มรายวิชาใหม่เรียบร้อยแล้ว');
       }
       e.target.reset();
@@ -1790,9 +2063,9 @@
       document.getElementById('subjCode').value = s.code;
       document.getElementById('subjName').value = s.name;
       document.getElementById('subjCredits').value = s.credits;
-      document.getElementById('subjRoom').value = s.room || '';
       document.getElementById('subjColor').value = s.color || '#38bdf8';
       document.getElementById('subjSubmitBtn').textContent = 'บันทึกการแก้ไข';
+      document.getElementById('subjCode').focus();
     }
     function deleteSubjectItem(id) {
       userData.subjects = userData.subjects.filter(s => s.id !== id);
@@ -1810,38 +2083,88 @@
       const grid = document.getElementById('subjectsListGrid');
       if (!grid) return;
       if (!userData.subjects.length) {
-        grid.innerHTML = `<div class="col-span-full text-center py-10 text-xs text-slate-400">ยังไม่มีรายวิชา (เริ่มต้น 0 วิชา) กรอกข้อมูลด้านบนเพื่อเพิ่มวิชาแรกของคุณ</div>`;
+        grid.innerHTML = `<div class="col-span-full text-center py-10 text-xs text-slate-400">ยังไม่มีรายวิชา (เริ่มต้น 0 วิชา) กดปุ่ม "AI อ่านรูปเพิ่มวิชา" หรือกรอกข้อมูลด้านบนได้เลย</div>`;
         return;
       }
       grid.innerHTML = userData.subjects.map(s => `
-        <div class="panel-subcard rounded-2xl p-4 space-y-2 border-l-4" style="border-left-color: ${s.color}">
+        <div class="panel-subcard rounded-2xl p-4 space-y-2 border-l-4" style="border-left-color: ${s.color || '#38bdf8'}">
           <div class="flex items-center justify-between">
-            <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-slate-800 text-white">${s.code}</span>
-            <div class="flex gap-2 text-xs">
-              <button type="button" onclick="editSubjectItem(${s.id})" class="text-sky-400 hover:underline"><i class="fa-solid fa-pen"></i></button>
-              <button type="button" onclick="deleteSubjectItem(${s.id})" class="text-rose-400 hover:underline"><i class="fa-solid fa-trash"></i></button>
+            <span class="px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold bg-slate-800 text-sky-300">${s.code}</span>
+            <div class="flex gap-2.5 text-xs">
+              <button type="button" onclick="editSubjectItem(${s.id})" title="แก้ไขรายวิชา" class="text-sky-400 hover:text-sky-300 cursor-pointer"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" onclick="deleteSubjectItem(${s.id})" title="ลบรายวิชา" class="text-rose-400 hover:text-rose-300 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
             </div>
           </div>
-          <div class="text-sm font-extrabold text-white">${s.name}</div>
-          <div class="text-[11px] text-slate-400">หน่วยกิต: <strong class="text-slate-200">${s.credits}</strong> • ${s.room || 'ไม่ระบุห้อง/อาจารย์'}</div>
+          <div class="text-sm font-extrabold text-white leading-snug">${s.name}</div>
+          <div class="text-[11px] text-slate-400">หน่วยกิต: <strong class="text-emerald-400">${s.credits}</strong> หน่วยกิต</div>
         </div>
       `).join('');
     }
 
-    /* 10. TIMETABLE & OCR */
-    function addTimetableSlot(e) {
-      e.preventDefault();
-      userData.timetable.push({
-        id: Date.now(),
-        day: document.getElementById('ttDay').value,
-        time: document.getElementById('ttTime').value.trim(),
-        subject: document.getElementById('ttSubject').value.trim()
+    /* 10. TIMETABLE & AI IMAGE READER (สร้างตารางเรียนจริงอัตโนมัติ + แก้ไขได้ตลอด) */
+    const DAYS_ORDER = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
+
+    function parseTimetableSlotsFromOcr(rawText) {
+      const slots = [];
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let currentDay = 'จันทร์';
+
+      // แมปชื่อวิชาจาก "วิชาเรียนของฉัน" ถ้ามีรหัสวิชาตรงกัน
+      const subjectMap = {};
+      (userData.subjects || []).forEach(s => {
+        if (s.code) subjectMap[s.code.trim()] = `${s.code} ${s.name}`;
       });
-      e.target.reset();
-      saveUserWorkspace();
-      renderTimetable();
-      showToast('เพิ่มคาบเรียนลงตารางแล้ว');
+
+      const detectDay = (txt) => {
+        if (/จันทร์|mon/i.test(txt)) return 'จันทร์';
+        if (/อังคาร|tue/i.test(txt)) return 'อังคาร';
+        if (/พุธ|wed/i.test(txt)) return 'พุธ';
+        if (/พฤหัส|thu/i.test(txt)) return 'พฤหัสบดี';
+        if (/ศุกร์|fri/i.test(txt)) return 'ศุกร์';
+        if (/เสาร์|sat/i.test(txt)) return 'เสาร์';
+        if (/อาทิตย์|sun/i.test(txt)) return 'อาทิตย์';
+        return null;
+      };
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const foundDay = detectDay(line);
+        if (foundDay) currentDay = foundDay;
+
+        // หารหัสวิชา 6-9 หลักในบรรทัด (เช่น 00100203, 02262204)
+        const codes = Array.from(line.matchAll(/\b(\d{6,9}|[A-Za-z]{2,4}\d{3,5})\b/g)).map(m => m[1]);
+        const timeMatch = line.match(/(\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2})/);
+
+        if (codes.length) {
+          codes.forEach((code, idx) => {
+            const nextLine = lines[i + 1] || '';
+            const roomMatch = (line + ' ' + nextLine).match(/(?:Sec\s*\d+[^,\n]*|[ก-ฮ]{1,4}\s*\d{3,4}|[A-Z]-\w+\d+|ชั้น\s*\d+)/i);
+            const subjDisplay = subjectMap[code] || (line.replace(code, '').replace(timeMatch?.[0] || '', '').replace(/Click|Sec\s*\d+/gi, '').trim() || `รหัสวิชา ${code}`);
+            const defaultTimes = ['09:00 - 12:00', '13:00 - 17:00', '08:00 - 12:00', '13:00 - 18:00'];
+            slots.push({
+              id: Date.now() + Math.random(),
+              day: currentDay,
+              time: timeMatch ? timeMatch[1].replace(/\./g, ':') : defaultTimes[idx % defaultTimes.length],
+              subject: subjDisplay,
+              room: roomMatch ? roomMatch[0].trim() : ''
+            });
+          });
+        } else if (timeMatch) {
+          const subj = line.replace(timeMatch[0], '').replace(/จันทร์|อังคาร|พุธ|พฤหัสบดี|ศุกร์|เสาร์|อาทิตย์/g, '').trim();
+          if (subj.length >= 2) {
+            slots.push({
+              id: Date.now() + Math.random(),
+              day: currentDay,
+              time: timeMatch[1].replace(/\./g, ':'),
+              subject: subj,
+              room: ''
+            });
+          }
+        }
+      }
+      return slots;
     }
+
     async function handleTimetableImageAI(e) {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -1852,53 +2175,171 @@
       }
       const panel = document.getElementById('timetableOcrPanel');
       const status = document.getElementById('timetableOcrStatus');
-      const output = document.getElementById('timetableOcrText');
       panel.classList.remove('hidden');
-      output.value = '';
+
       if (!window.Tesseract || typeof window.Tesseract.recognize !== 'function') {
-        status.textContent = 'ไม่สามารถโหลด OCR ได้';
-        showToast('โหลดระบบ OCR ไม่สำเร็จ กรุณาเพิ่มคาบเรียนด้วยตนเอง');
+        status.textContent = 'ไม่สามารถโหลดระบบ AI OCR ได้ กรุณาลองใหม่';
+        e.target.value = '';
         return;
       }
-      status.textContent = 'กำลังอ่านรูป...';
+
+      status.textContent = 'AI กำลังอ่านรูปตารางเรียนและจัดลงตารางให้อัตโนมัติ...';
       try {
         const result = await window.Tesseract.recognize(file, 'tha+eng', {
           logger: m => {
-            if (m.status === 'recognizing text') status.textContent = `กำลังอ่านข้อความ ${Math.round((m.progress || 0) * 100)}%`;
+            if (m.status === 'recognizing text') {
+              status.textContent = `AI กำลังวิเคราะห์ตารางเรียน... ${Math.round((m.progress || 0) * 100)}%`;
+            }
           }
         });
         const recognized = (result.data && result.data.text || '').trim();
-        output.value = recognized;
-        status.textContent = recognized ? 'อ่านเสร็จแล้ว — โปรดตรวจทาน' : 'ไม่พบข้อความในภาพ';
-        showToast(recognized ? 'อ่านข้อความจากรูปแล้ว กรุณาตรวจสอบก่อนเพิ่มคาบเรียน' : 'ไม่พบข้อความ ลองใช้รูปที่คมชัดขึ้น');
+        const parsedSlots = parseTimetableSlotsFromOcr(recognized);
+
+        if (!parsedSlots.length) {
+          status.textContent = 'AI ไม่พบคาบเรียนในภาพ ลองแคปภาพตารางเรียนให้เห็นวันและรหัสวิชาชัดเจนขึ้น หรือเพิ่มคาบเรียนด้านบน';
+          showToast('ไม่พบข้อมูลตารางเรียนในภาพ');
+          return;
+        }
+
+        parsedSlots.forEach(slot => userData.timetable.push(slot));
+        saveUserWorkspace();
+        renderTimetable();
+        status.textContent = `AI นำเข้าตารางเรียนสำเร็จ ${parsedSlots.length} คาบเรียน (กดไอคอนดินสอที่คาบเรียนเพื่อแก้ไขได้ตลอดเวลา)`;
+        showToast(`AI จัดตารางเรียนให้อัตโนมัติ ${parsedSlots.length} คาบ!`);
       } catch {
-        status.textContent = 'อ่านรูปไม่สำเร็จ';
-        showToast('อ่านรูปไม่สำเร็จ กรุณาลองใหม่หรือเพิ่มคาบเรียนด้วยตนเอง');
+        status.textContent = 'อ่านรูปไม่สำเร็จ กรุณาลองใหม่หรือเพิ่มคาบเรียนด้านบน';
+        showToast('อ่านรูปตารางเรียนไม่สำเร็จ');
       } finally {
         e.target.value = '';
       }
     }
-    function renderTimetable() {
-      const grid = document.getElementById('timetableGrid');
-      if (!grid) return;
-      if (!userData.timetable.length) {
-        grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-400">ยังไม่มีตารางเรียน เพิ่มคาบเรียนหรืออัปโหลดรูปตารางเรียนได้เลย</div>`;
-        return;
+
+    function addTimetableSlot(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editTimetableId').value;
+      const day = document.getElementById('ttDay').value;
+      const time = document.getElementById('ttTime').value.trim();
+      const subject = document.getElementById('ttSubject').value.trim();
+      const room = document.getElementById('ttRoom').value.trim();
+
+      if (editId) {
+        userData.timetable = userData.timetable.map(t => t.id == editId ? { ...t, day, time, subject, room } : t);
+        document.getElementById('editTimetableId').value = '';
+        document.getElementById('ttSubmitBtn').textContent = '+ เพิ่มคาบเรียน';
+        showToast('บันทึกการแก้ไขคาบเรียนแล้ว');
+      } else {
+        userData.timetable.push({ id: Date.now(), day, time, subject, room });
+        showToast('เพิ่มคาบเรียนลงตารางแล้ว');
       }
-      grid.innerHTML = userData.timetable.map(t => `
-        <div class="panel-subcard rounded-2xl p-3.5 flex items-center justify-between gap-2">
-          <div>
-            <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold theme-bg-soft theme-text-primary">${t.day} • ${t.time}</span>
-            <div class="text-xs font-extrabold text-white mt-1.5">${t.subject}</div>
-          </div>
-          <button type="button" onclick="deleteTimetableSlot(${t.id})" class="text-slate-500 hover:text-rose-400 text-xs p-1.5"><i class="fa-solid fa-trash"></i></button>
-        </div>
-      `).join('');
+      e.target.reset();
+      saveUserWorkspace();
+      renderTimetable();
     }
+
+    function editTimetableSlot(id) {
+      const item = userData.timetable.find(t => t.id === id);
+      if (!item) return;
+      document.getElementById('editTimetableId').value = item.id;
+      document.getElementById('ttDay').value = item.day;
+      document.getElementById('ttTime').value = item.time;
+      document.getElementById('ttSubject').value = item.subject;
+      document.getElementById('ttRoom').value = item.room || '';
+      document.getElementById('ttSubmitBtn').textContent = 'บันทึกแก้ไข';
+      document.getElementById('ttTime').focus();
+    }
+
     function deleteTimetableSlot(id) {
       userData.timetable = userData.timetable.filter(t => t.id !== id);
       saveUserWorkspace();
       renderTimetable();
+      showToast('ลบคาบเรียนแล้ว');
+    }
+
+    function clearAllTimetable() {
+      userData.timetable = [];
+      saveUserWorkspace();
+      renderTimetable();
+      showToast('ล้างตารางเรียนทั้งหมดแล้ว');
+    }
+
+    function renderTimetable() {
+      const tableContainer = document.getElementById('timetableVisualTable');
+      const grid = document.getElementById('timetableGrid');
+      if (!tableContainer || !grid) return;
+
+      const slots = [...(userData.timetable || [])].sort((a, b) => {
+        const dDiff = DAYS_ORDER.indexOf(a.day) - DAYS_ORDER.indexOf(b.day);
+        if (dDiff !== 0) return dDiff;
+        return a.time.localeCompare(b.time);
+      });
+
+      // สร้างตารางเรียนจริงแบบ Grid รายวัน
+      const dayColors = {
+        'จันทร์': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+        'อังคาร': 'bg-pink-500/20 text-pink-300 border-pink-500/30',
+        'พุธ': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+        'พฤหัสบดี': 'bg-orange-500/20 text-orange-300 border-orange-500/30',
+        'ศุกร์': 'bg-sky-500/20 text-sky-300 border-sky-500/30',
+        'เสาร์': 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+        'อาทิตย์': 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+      };
+
+      tableContainer.innerHTML = `
+        <table class="w-full text-left border-collapse min-w-[680px]">
+          <thead>
+            <tr class="bg-slate-900 border-b border-slate-800 text-[11px] font-extrabold text-slate-300">
+              <th class="py-3 px-4 w-28 border-r border-slate-800">วัน / เวลา</th>
+              <th class="py-3 px-4">ตารางเรียนประจำวัน (คลิกที่คาบเพื่อแก้ไขได้)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/80 text-xs">
+            ${DAYS_ORDER.map(day => {
+              const daySlots = slots.filter(s => s.day === day);
+              return `
+                <tr class="hover:bg-slate-900/40">
+                  <td class="py-3 px-4 font-extrabold border-r border-slate-800 align-top">
+                    <span class="inline-block px-2.5 py-1 rounded-lg border text-[11px] ${dayColors[day] || 'bg-slate-800 text-white'}">${day}</span>
+                  </td>
+                  <td class="py-2.5 px-3">
+                    ${daySlots.length ? `
+                      <div class="flex flex-wrap gap-2">
+                        ${daySlots.map(s => `
+                          <div onclick="editTimetableSlot(${s.id})" title="คลิกเพื่อแก้ไขคาบเรียนนี้" class="px-3 py-2 rounded-xl bg-sky-950/60 hover:bg-sky-900/70 border border-sky-500/40 cursor-pointer transition min-w-[180px] max-w-xs">
+                            <div class="text-[10px] font-extrabold text-sky-300 flex items-center justify-between gap-2">
+                              <span><i class="fa-regular fa-clock mr-1"></i>${s.time}</span>
+                              <i class="fa-solid fa-pen text-[9px] text-slate-400"></i>
+                            </div>
+                            <div class="font-extrabold text-white mt-0.5 leading-snug">${s.subject}</div>
+                            ${s.room ? `<div class="text-[10px] text-slate-300 mt-0.5"><i class="fa-solid fa-location-dot mr-1 text-amber-400"></i>${s.room}</div>` : ''}
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : `<span class="text-[11px] text-slate-600">— ไม่มีคาบเรียน —</span>`}
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+
+      if (!slots.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-6 text-xs text-slate-400">ยังไม่มีคาบเรียน กดปุ่ม "AI อ่านรูปตารางเรียน" หรือเพิ่มคาบเรียนด้านบนได้เลย</div>`;
+        return;
+      }
+      grid.innerHTML = slots.map(t => `
+        <div class="panel-subcard rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold theme-bg-soft theme-text-primary">${t.day} • ${t.time}</span>
+            <div class="text-xs font-extrabold text-white mt-1.5 truncate">${t.subject}</div>
+            ${t.room ? `<div class="text-[10px] text-slate-400 mt-0.5">${t.room}</div>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="editTimetableSlot(${t.id})" title="แก้ไขคาบเรียน" class="text-sky-400 hover:text-sky-300 text-xs p-1.5 cursor-pointer"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" onclick="deleteTimetableSlot(${t.id})" title="ลบคาบเรียน" class="text-slate-500 hover:text-rose-400 text-xs p-1.5 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
     }
 
     /* 11. CALENDAR */
@@ -2393,42 +2834,100 @@
       `).join('');
     }
 
-    /* 17. NEWS CENTER */
-    const NEWS_DATA = [
-      { id: 1, cat: 'การศึกษา', title: 'มหาวิทยาลัยชั้นนำนำ AI Tutor มาช่วยวิเคราะห์จุดอ่อนผู้เรียนรายบุคคล', summary: 'สถาบันการศึกษาทั่วโลกเริ่มใช้ระบบผู้ช่วยการเรียนอัจฉริยะเพื่อยกระดับผลสัมฤทธิ์ทางการเรียน', w5h1: { Who: 'นักศึกษาและคณาจารย์', What: 'ใช้ระบบวิเคราะห์แผนการเรียน', Where: 'สถาบันการศึกษาทั่วโลก', When: 'ปีการศึกษา 2026', Why: 'เพิ่มความเข้าใจรายบุคคล', How: 'ประมวลผลคะแนนสอบและเวลาทบทวน' } },
-      { id: 2, cat: 'เทคโนโลยี', title: 'เปิดตัวชิปประมวลผล AI รุ่นใหม่ ประหยัดพลังงานบนอุปกรณ์พกพาขึ้น 3 เท่า', summary: 'เทคโนโลยี Edge AI ช่วยให้สมาร์ทโฟนและแท็บเล็ตประมวลผลได้รวดเร็วขึ้น', w5h1: { Who: 'ผู้พัฒนาชิปและซอฟต์แวร์', What: 'ชิปประมวลผลรุ่นใหม่', Where: 'งานประชุมเทคโนโลยีระดับโลก', When: 'ไตรมาสล่าสุด', Why: 'เพิ่มความเร็วและความเป็นส่วนตัว', How: 'สถาปัตยกรรม NPU รุ่นใหม่' } },
-      { id: 3, cat: 'วิทยาศาสตร์', title: 'นักดาราศาสตร์ค้นพบดาวเคราะห์นอกระบบที่มีชั้นบรรยากาศคล้ายโลก', summary: 'กล้องโทรทรรศน์ตรวจพบไอน้ำและก๊าซสำคัญในเขตเอื้ออาศัย', w5h1: { Who: 'ทีมนักดาราศาสตร์นานาชาติ', What: 'ค้นพบดาวเคราะห์นอกระบบสุริยะ', Where: 'หอดูดาวอวกาศ', When: 'เดือนนี้', Why: 'ศึกษาความเป็นไปได้ของสิ่งมีชีวิต', How: 'วิเคราะห์สเปกตรัมแสง' } },
-      { id: 4, cat: 'เศรษฐกิจ', title: 'ทักษะดิจิทัลและ Green Economy ขึ้นแท่นสายงานที่ตลาดต้องการสูงสุด', summary: 'ตลาดแรงงานต้องการผู้มีทักษะด้านข้อมูลและพลังงานสะอาดเพิ่มขึ้น', w5h1: { Who: 'บัณฑิตจบใหม่และภาคธุรกิจ', What: 'ความต้องการแรงงานทักษะดิจิทัล', Where: 'ภูมิภาคเอเชียและทั่วโลก', When: 'ปี 2026', Why: 'การเปลี่ยนผ่านสู่เศรษฐกิจดิจิทัลและสีเขียว', How: 'พัฒนาทักษะ Upskill และ Reskill' } },
-      { id: 5, cat: 'ต่างประเทศ', title: 'โครงการแลกเปลี่ยนเยาวชนอาเซียนเปิดรับสมัครทุนวิจัยนวัตกรรมนักเรียน', summary: 'เปิดโอกาสให้นักเรียนและนักศึกษาส่งผลงานนวัตกรรมชิงทุนศึกษาดูงาน', w5h1: { Who: 'นักเรียนและนักศึกษาอาเซียน', What: 'ทุนโครงการแลกเปลี่ยนและประกวดนวัตกรรม', Where: 'ประเทศสมาชิกอาเซียน', When: 'เปิดรับสมัครภาคเรียนนี้', Why: 'ส่งเสริมความร่วมมือทางวิชาการ', How: 'ส่งข้อเสนอโครงการออนไลน์' } }
+    /* 17. NEWS CENTER (6 หมวดหมู่รวมกีฬา + ปุ่มรีเฟรชข่าวใหม่ตลอดเวลา + 5W1H ละเอียด) */
+    const NEWS_POOL = [
+      // การศึกษา
+      { id: 101, cat: 'การศึกษา', title: 'มหาวิทยาลัยชั้นนำนำ AI Tutor มาช่วยวิเคราะห์จุดอ่อนผู้เรียนรายบุคคล', summary: 'สถาบันการศึกษาทั่วโลกเริ่มใช้ระบบผู้ช่วยการเรียนอัจฉริยะวิเคราะห์พฤติกรรมการทำแบบฝึกหัด เพื่อจัดตารางทบทวนเฉพาะบุคคลและเพิ่มผลสัมฤทธิ์ทางการเรียนอย่างมีนัยสำคัญ', w5h1: { 'Who (ใคร)': 'นักศึกษา คณาจารย์ และทีมนักวิจัยด้านเทคโนโลยีการศึกษา (EdTech)', 'What (ทำอะไร)': 'นำระบบ AI Tutor วิเคราะห์คะแนนสอบย่อยและเวลาที่ใช้ทำโจทย์เพื่อแนะนำบทเรียนเสริมรายบุคคล', 'Where (ที่ไหน)': 'มหาวิทยาลัยและสถาบันอาชีวศึกษาชั้นนำทั้งในไทยและต่างประเทศ', 'When (เมื่อไหร่)': 'ภาคการศึกษาปัจจุบัน ปี 2026', 'Why (ทำไม)': 'เพื่อลดความเหลื่อมล้ำในการทำความเข้าใจเนื้อหา และช่วยให้ผู้เรียนเห็นจุดอ่อนของตนเองก่อนสอบจริง', 'How (อย่างไร)': 'ประมวลผลข้อมูลการทำข้อสอบย่อยด้วยโมเดลวิเคราะห์การเรียนรู้ แล้วสรุปเป็นแผนทบทวนรายสัปดาห์' } },
+      { id: 102, cat: 'การศึกษา', title: 'เปิดหลักสูตร Micro-Credentials สะสมหน่วยกิตดิจิทัลเทียบโอนข้ามสถาบันได้ทันที', summary: 'ผู้เรียนสามารถลงเรียนคอร์สทักษะเฉพาะทางระยะสั้น พร้อมรับใบรับรองดิจิทัลที่ตรวจสอบได้ด้วยระบบบล็อกเชนเพื่อนำไปเทียบโอนหน่วยกิตในระดับอุดมศึกษา', w5h1: { 'Who (ใคร)': 'นักเรียน นักศึกษา และวัยทำงานที่ต้องการเพิ่มทักษะเฉพาะด้าน', 'What (ทำอะไร)': 'ลงทะเบียนเรียนรายวิชาระยะสั้นและสะสมหน่วยกิตในคลังหน่วยกิตดิจิทัล (Credit Bank)', 'Where (ที่ไหน)': 'แพลตฟอร์มการเรียนรู้ออนไลน์ของเครือข่ายมหาวิทยาลัย', 'When (เมื่อไหร่)': 'เปิดให้เทียบโอนตลอดปีการศึกษา 2026', 'Why (ทำไม)': 'เพื่อสร้างความยืดหยุ่นในการเรียนรู้ตลอดชีวิตและลดระยะเวลาในการจบการศึกษา', 'How (อย่างไร)': 'ออกใบรับรองดิจิทัลมาตรฐานสากลที่เชื่อมโยงกับระบบทะเบียนกลางของมหาวิทยาลัย' } },
+      { id: 103, cat: 'การศึกษา', title: 'แนะเทคนิค Active Recall ผสาน Spaced Repetition ช่วยจำเนื้อหาสอบได้แม่นยำขึ้น 2 เท่า', summary: 'งานวิจัยด้านประสาทวิทยาการศึกษายืนยันว่าการดึงความรู้มาตอบคำถามด้วยตนเองเป็นระยะ ให้ผลลัพธ์ดีกว่าการอ่านทวนซ้ำหลายรอบ', w5h1: { 'Who (ใคร)': 'กลุ่มผู้เรียนระดับมัธยมและมหาวิทยาลัย รวมถึงนักจิตวิทยาการศึกษา', 'What (ทำอะไร)': 'ประยุกต์ใช้เทคนิคการตั้งคำถามทดสอบตัวเองควบคู่กับการเว้นช่วงทบทวน', 'Where (ที่ไหน)': 'ห้องเรียนและแพลตฟอร์มการเรียนรู้ด้วยตนเองทั่วโลก', 'When (เมื่อไหร่)': 'ช่วงเตรียมสอบกลางภาคและปลายภาค', 'Why (ทำไม)': 'เพื่อกระตุ้นการสร้างเส้นใยประสาทความจำระยะยาวและลดอาการลืมเนื้อหาในห้องสอบ', 'How (อย่างไร)': 'สรุปเนื้อหาเป็นคำถามสั้นๆ แล้วทบทวนในวันที่ 1, 3, 7 และ 14 หลังเรียนจบ' } },
+
+      // กีฬา
+      { id: 201, cat: 'กีฬา', title: 'ทัพนักกีฬาทีมชาติไทยเร่งฟิตซ้อมเต็มพิกัด เตรียมลุยศึกมหกรรมกีฬานานาชาติปลายปี', summary: 'สมาคมกีฬาแห่งประเทศไทยนำวิทยาศาสตร์การกีฬาและการวิเคราะห์ข้อมูล GPS มาใช้ประเมินความฟิตและลดความเสี่ยงอาการบาดเจ็บของนักกีฬาชุดใหญ่', w5h1: { 'Who (ใคร)': 'นักกีฬาทีมชาติไทย ทีมผู้ฝึกสอน และนักวิทยาศาสตร์การกีฬา', 'What (ทำอะไร)': 'เข้าแคมป์เก็บตัวฝึกซ้อมเข้มข้น พร้อมทดสอบสมรรถภาพทางกายรายบุคคล', 'Where (ที่ไหน)': 'ศูนย์ฝึกกีฬาแห่งชาติ การกีฬาแห่งประเทศไทย', 'When (เมื่อไหร่)': 'ตลอดช่วงโค้งสุดท้ายก่อนการแข่งขันรายการใหญ่ปลายปี 2026', 'Why (ทำไม)': 'เพื่อยกระดับความแข็งแกร่งของกล้ามเนื้อ ความคล่องตัว และความพร้อมด้านแท็กติกก่อนลงสนามจริง', 'How (อย่างไร)': 'ติดเซ็นเซอร์วัดอัตราการเต้นหัวใจและระยะทางวิ่งระหว่างซ้อม เพื่อปรับโปรแกรมโภชนาการและการพักฟื้นให้เหมาะสม' } },
+      { id: 202, cat: 'กีฬา', title: 'ฟุตบอลลีกยุโรปคึกคัก เปิดตัวเทคโนโลยี Semi-Automated Offside รุ่นใหม่ตัดสินแม่นยำในเสี้ยววินาที', summary: 'ฝ่ายจัดการแข่งขันฟุตบอลอาชีพอัปเกรดระบบกล้องติดตามลูกบอลและตำแหน่งผู้เล่นความเร็วสูง ลดเวลารอเช็ก VAR เหลือไม่ถึง 15 วินาที', w5h1: { 'Who (ใคร)': 'สหพันธ์ฟุตบอล ฝ่ายจัดการแข่งขัน ผู้ตัดสิน และสโมสรฟุตบอลอาชีพ', 'What (ทำอะไร)': 'ติดตั้งระบบตรวจจับล้ำหน้ากึ่งอัตโนมัติความละเอียดสูงรอบสนามแข่งขัน', 'Where (ที่ไหน)': 'สนามแข่งขันฟุตบอลลีกชั้นนำในทวีปยุโรป', 'When (เมื่อไหร่)': 'เริ่มต้นใช้งานเต็มรูปแบบในฤดูกาลแข่งขัน 2026/2027', 'Why (ทำไม)': 'เพื่อเพิ่มความโปร่งใสในการตัดสินและรักษาความต่อเนื่องของเกมไม่ให้สะดุดนาน', 'How (อย่างไร)': 'ใช้กล้องตรวจจับจุดขยับร่างกายนักเตะ 29 จุดร่วมกับชิปเซ็นเซอร์ภายในลูกฟุตบอลที่ส่งข้อมูล 500 ครั้งต่อวินาที' } },
+      { id: 203, cat: 'กีฬา', title: 'กีฬามหาวิทยาลัยและอีสปอร์ตไทยเติบโตก้าวกระโดด ดันนักกีฬาดาวรุ่งสู่เวทีอาชีพระดับเอเชีย', summary: 'การแข่งขันกีฬาระดับอุดมศึกษาเปิดเวทีทั้งกีฬาสากลและอีสปอร์ต สร้างโอกาสให้นักศึกษาต่อยอดสู่เส้นทางนักกีฬาอาชีพและผู้จัดการทีมกีฬา', w5h1: { 'Who (ใคร)': 'นักศึกษาตัวแทนมหาวิทยาลัย โค้ช และแมวมองจากสโมสรกีฬาอาชีพ', 'What (ทำอะไร)': 'จัดการแข่งขันกีฬามหาวิทยาลัยและลีกเยาวชนชิงแชมป์ระดับประเทศ', 'Where (ที่ไหน)': 'สนามกีฬากลางและอารีน่าแข่งขันในมหาวิทยาลัยเจ้าภาพ', 'When (เมื่อไหร่)': 'ประจำปีการศึกษา 2026', 'Why (ทำไม)': 'เพื่อส่งเสริมสุขภาพ ความสามัคคี และค้นหานักกีฬาช้างเผือกประดับวงการกีฬาไทย', 'How (อย่างไร)': 'จัดระบบคัดเลือกตัวแทนภูมิภาค ถ่ายทอดสดผ่านออนไลน์ และมอบทุนการศึกษาแก่นักกีฬาที่ทำผลงานโดดเด่น' } },
+
+      // เทคโนโลยี
+      { id: 301, cat: 'เทคโนโลยี', title: 'เปิดตัวชิปประมวลผล Edge AI รุ่นใหม่ ประหยัดพลังงานบนอุปกรณ์พกพาขึ้น 3 เท่า', summary: 'เทคโนโลยี Edge AI ช่วยให้สมาร์ทโฟนและแท็บเล็ตสามารถรันโมเดลภาษาและประมวลผลภาพได้ในเครื่องโดยไม่ต้องพึ่งพาอินเทอร์เน็ตตลอดเวลา', w5h1: { 'Who (ใคร)': 'บริษัทผู้พัฒนาเซมิคอนดักเตอร์และวิศวกรออกแบบชิปประมวลผล', 'What (ทำอะไร)': 'เปิดตัวสถาปัตยกรรมหน่วยประมวลผล NPU รุ่นใหม่สำหรับอุปกรณ์พกพา', 'Where (ที่ไหน)': 'งานประชุมเทคโนโลยีระดับโลก', 'When (เมื่อไหร่)': 'ไตรมาสล่าสุด ปี 2026', 'Why (ทำไม)': 'เพื่อเพิ่มความเร็วในการตอบสนอง รักษาความเป็นส่วนตัวของข้อมูล และยืดอายุแบตเตอรี่', 'How (อย่างไร)': 'ใช้เทคโนโลยีการผลิตระดับ 2 นาโนเมตรและบีบอัดน้ำหนักโมเดล AI ให้ทำงานบนหน่วยความจำความเร็วสูง' } },
+      { id: 302, cat: 'เทคโนโลยี', title: 'ระบบความปลอดภัยไซเบอร์ยุคใหม่นำ Passkey แทนที่รหัสผ่านแบบเดิม ลดความเสี่ยงถูกแฮกบัญชี', summary: 'แพลตฟอร์มดิจิทัลชั้นนำร่วมผลักดันการใช้ Passkey ยืนยันตัวตนผ่านลายนิ้วมือหรือใบหน้าบนอุปกรณ์ ป้องกันการขโมยรหัสผ่านผ่านลิงก์ปลอม', w5h1: { 'Who (ใคร)': 'ผู้ให้บริการแพลตฟอร์มออนไลน์และผู้ใช้งานอินเทอร์เน็ตทั่วโลก', 'What (ทำอะไร)': 'เปลี่ยนระบบยืนยันตัวตนจากรหัสผ่านตัวอักษรมาเป็นกุญแจเข้ารหัส Passkey', 'Where (ที่ไหน)': 'เว็บไซต์ แอปพลิเคชัน และเบราว์เซอร์สมัยใหม่', 'When (เมื่อไหร่)': 'ปี 2026 เป็นต้นไป', 'Why (ทำไม)': 'เพื่อแก้ปัญหาการลืมรหัสผ่านและการถูกโจมตีแบบ Phishing', 'How (อย่างไร)': 'ใช้การเข้ารหัสแบบ Public-Key Cryptography ผูกกับระบบยืนยันตัวตนชีวมิติในเครื่องของผู้ใช้' } },
+
+      // วิทยาศาสตร์
+      { id: 401, cat: 'วิทยาศาสตร์', title: 'นักดาราศาสตร์ค้นพบดาวเคราะห์นอกระบบที่มีชั้นบรรยากาศคล้ายโลกในเขตเอื้ออาศัย', summary: 'กล้องโทรทรรศน์อวกาศรุ่นใหม่ตรวจพบสัญญาณไอน้ำและก๊าซคาร์บอนไดออกไซด์ในชั้นบรรยากาศของดาวเคราะห์หินที่อยู่ห่างออกไป 40 ปีแสง', w5h1: { 'Who (ใคร)': 'ทีมนักดาราศาสตร์และนักฟิสิกส์ดาราศาสตร์นานาชาติ', 'What (ทำอะไร)': 'วิเคราะห์องค์ประกอบทางเคมีในชั้นบรรยากาศของดาวเคราะห์นอกระบบสุริยะ', 'Where (ที่ไหน)': 'หอดูดาวอวกาศและศูนย์วิจัยดาราศาสตร์นานาชาติ', 'When (เมื่อไหร่)': 'เดือนธันวาคม 2026', 'Why (ทำไม)': 'เพื่อศึกษาวิวัฒนาการของดาวเคราะห์และค้นหาสภาพแวดล้อมที่เอื้อต่อการดำรงอยู่ของสิ่งมีชีวิต', 'How (อย่างไร)': 'ใช้เทคนิคสเปกโทรสโกปีอินฟราเรดวัดแสงดาวฤกษ์ที่ส่องผ่านชั้นบรรยากาศของดาวเคราะห์ขณะโคจรตัดหน้า' } },
+      { id: 402, cat: 'วิทยาศาสตร์', title: 'นักวิจัยพัฒนาแบตเตอรี่โซลิดสเตตชาร์จเต็มใน 10 นาที ปลอดภัยไม่ติดไฟและอายุการใช้งานยาวนาน', summary: 'นวัตกรรมอิเล็กโทรไลต์ของแข็งช่วยเพิ่มความหนาแน่นพลังงานและลดความเสี่ยงความร้อนสะสมในยานยนต์ไฟฟ้าและอุปกรณ์อิเล็กทรอนิกส์', w5h1: { 'Who (ใคร)': 'ทีมนักเคมีและวิศวกรวัสดุศาสตร์', 'What (ทำอะไร)': 'คิดค้นสูตรวัสดุอิเล็กโทรไลต์ของแข็งสำหรับแบตเตอรี่รุ่นใหม่', 'Where (ที่ไหน)': 'ห้องปฏิบัติการวิจัยพลังงานสะอาด', 'When (เมื่อไหร่)': 'ปี 2026', 'Why (ทำไม)': 'เพื่อปลดล็อกข้อจำกัดเรื่องระยะเวลาชาร์จไฟและความปลอดภัยของแบตเตอรี่ลิเธียมไอออนแบบเดิม', 'How (อย่างไร)': 'แทนที่ของเหลวไวไฟภายในเซลล์แบตเตอรี่ด้วยแผ่นเซรามิกนำไอออนความบริสุทธิ์สูง' } },
+
+      // เศรษฐกิจ
+      { id: 501, cat: 'เศรษฐกิจ', title: 'ทักษะดิจิทัลและ Green Economy ขึ้นแท่นสายงานที่ตลาดแรงงานอาเซียนต้องการสูงสุด', summary: 'ผลสำรวจตลาดแรงงานเผยองค์กรธุรกิจกำลังเร่งเปิดรับบุคลากรที่มีความรู้ด้านการวิเคราะห์ข้อมูล AI และการบริหารจัดการพลังงานสะอาด', w5h1: { 'Who (ใคร)': 'บัณฑิตจบใหม่ ผู้ประกอบการ และฝ่ายทรัพยากรบุคคลในภูมิภาคอาเซียน', 'What (ทำอะไร)': 'ปรับโครงสร้างตำแหน่งงานและเพิ่มค่าตอบแทนสำหรับสายงานดิจิทัลและความยั่งยืน', 'Where (ที่ไหน)': 'ประเทศไทยและกลุ่มประเทศเศรษฐกิจอาเซียน', 'When (เมื่อไหร่)': 'ปีงบประมาณ 2026', 'Why (ทำไม)': 'เพื่อรองรับการเปลี่ยนผ่านสู่เศรษฐกิจดิจิทัลและมาตรการลดการปล่อยคาร์บอนระดับสากล', 'How (อย่างไร)': 'เปิดรับสมัครงานร่วมกับโครงการฝึกงานและหลักสูตร Upskill ของมหาวิทยาลัย' } },
+      { id: 502, cat: 'เศรษฐกิจ', title: 'ธุรกิจ SMEs ไทยใช้เครื่องมือวิเคราะห์ข้อมูลช่วยลดต้นทุนสต็อกสินค้าได้เฉลี่ย 25%', summary: 'ผู้ประกอบการรายย่อยหันมาใช้ซอฟต์แวร์คาดการณ์ยอดขายตามฤดูกาล ทำให้บริหารกระแสเงินสดได้คล่องตัวขึ้น', w5h1: { 'Who (ใคร)': 'ผู้ประกอบการ SMEs ร้านค้าออนไลน์ และธุรกิจบริการ', 'What (ทำอะไร)': 'นำระบบบริหารจัดการคลังสินค้าและวิเคราะห์ยอดขายมาใช้งาน', 'Where (ที่ไหน)': 'ผู้ประกอบการทั่วประเทศ', 'When (เมื่อไหร่)': 'ตลอดปี 2026', 'Why (ทำไม)': 'เพื่อลดปัญหาสินค้าค้างสต็อกและเพิ่มกำไรสุทธิท่ามกลางการแข่งขันสูง', 'How (อย่างไร)': 'เก็บข้อมูลยอดขายรายวันมาวิเคราะห์แนวโน้มสินค้าขายดีและสั่งซื้อวัตถุดิบอย่างแม่นยำ' } },
+
+      // ต่างประเทศ
+      { id: 601, cat: 'ต่างประเทศ', title: 'โครงการแลกเปลี่ยนเยาวชนอาเซียนเปิดรับสมัครทุนวิจัยนวัตกรรมนักเรียนและนักศึกษา', summary: 'เปิดโอกาสให้เยาวชนส่งผลงานนวัตกรรมเพื่อสังคมและสิ่งแวดล้อม ชิงทุนศึกษาดูงานและแลกเปลี่ยนวัฒนธรรมใน 10 ประเทศสมาชิก', w5h1: { 'Who (ใคร)': 'นักเรียนระดับมัธยมปลาย นักศึกษา และอาจารย์ที่ปรึกษาในอาเซียน', 'What (ทำอะไร)': 'เปิดรับสมัครข้อเสนอโครงงานนวัตกรรมเพื่อรับทุนแลกเปลี่ยนนานาชาติ', 'Where (ที่ไหน)': 'ประเทศสมาชิกสมาคมประชาชาติแห่งเอเชียตะวันออกเฉียงใต้ (ASEAN)', 'When (เมื่อไหร่)': 'เปิดรับสมัครรอบปัจจุบัน ปี 2026', 'Why (ทำไม)': 'เพื่อสร้างเครือข่ายความร่วมมือทางวิชาการและพัฒนาศักยภาพผู้นำรุ่นใหม่ในภูมิภาค', 'How (อย่างไร)': 'ส่งบทคัดย่อโครงงานและวิดีโอนำเสนอแนวคิดผ่านเว็บไซต์โครงการเพื่อคัดเลือกรอบชิงชนะเลิศ' } },
+      { id: 602, cat: 'ต่างประเทศ', title: 'หลายประเทศในยุโรปและเอเชียขยายโครงการรถไฟความเร็วสูงเชื่อมเมืองมหาวิทยาลัย', summary: 'การลงทุนโครงสร้างพื้นฐานระบบรางพลังงานสะอาดช่วยให้นักศึกษาและนักวิจัยเดินทางระหว่างศูนย์กลางการศึกษาได้สะดวกรวดเร็ว', w5h1: { 'Who (ใคร)': 'กระทรวงคมนาคม ผู้ให้บริการรถไฟ และประชาชนในเมืองการศึกษา', 'What (ทำอะไร)': 'เปิดเดินรถไฟความเร็วสูงเส้นทางเชื่อมต่อย่านมหาวิทยาลัยและศูนย์วิจัย', 'Where (ที่ไหน)': 'ภูมิภาคยุโรปและเอเชียตะวันออก', 'When (เมื่อไหร่)': 'ปี 2026', 'Why (ทำไม)': 'เพื่อลดการปล่อยก๊าซเรือนกระจกจากการเดินทางและกระตุ้นเศรษฐกิจท้องถิ่น', 'How (อย่างไร)': 'ใช้ขบวนรถไฟไฟฟ้าพลังงานหมุนเวียนพร้อมบัตรโดยสารราคาพิเศษสำหรับนักเรียนนักศึกษา' } }
     ];
-    let activeNewsCat = 'การศึกษา';
+
+    let activeNewsCat = 'ทั้งหมด';
+    let currentNewsList = [...NEWS_POOL];
+
+    function refreshNewsFeed() {
+      const icon = document.getElementById('newsRefreshIcon');
+      if (icon) {
+        icon.classList.add('fa-spin');
+        setTimeout(() => icon.classList.remove('fa-spin'), 450);
+      }
+      const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const timeLabel = document.getElementById('newsLastUpdated');
+      if (timeLabel) timeLabel.textContent = `วันนี้ เวลา ${nowTime} น.`;
+
+      currentNewsList = shuffleArray(NEWS_POOL).map(item => ({
+        ...item,
+        fetchedAt: `อัปเดตเมื่อ ${nowTime} น.`
+      }));
+      renderNewsCenter();
+      showToast('รีเฟรชข่าวใหม่ล่าสุดเรียบร้อยแล้ว!');
+    }
+
     function renderNewsCenter() {
-      const cats = ['การศึกษา', 'เทคโนโลยี', 'วิทยาศาสตร์', 'เศรษฐกิจ', 'ต่างประเทศ'];
-      document.getElementById('newsCategoryTabs').innerHTML = cats.map(c => `
+      const cats = ['ทั้งหมด', 'การศึกษา', 'กีฬา', 'เทคโนโลยี', 'วิทยาศาสตร์', 'เศรษฐกิจ', 'ต่างประเทศ'];
+      const tabsEl = document.getElementById('newsCategoryTabs');
+      const gridEl = document.getElementById('newsCardsGrid');
+      if (!tabsEl || !gridEl) return;
+
+      tabsEl.innerHTML = cats.map(c => `
         <button type="button" onclick="activeNewsCat='${c}'; renderNewsCenter();" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
-          activeNewsCat === c ? 'theme-bg-primary text-white' : 'bg-slate-800 text-slate-300'
-        }">${c}</button>
+          activeNewsCat === c ? 'theme-bg-primary text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+        }">${c === 'กีฬา' ? '⚽ กีฬา' : c}</button>
       `).join('');
-      const items = NEWS_DATA.filter(n => n.cat === activeNewsCat);
-      document.getElementById('newsCardsGrid').innerHTML = items.map(n => `
-        <div onclick="openNews5W1H(${n.id})" class="panel-subcard rounded-2xl p-4 space-y-2 hover:border-sky-500/60 transition cursor-pointer">
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold theme-bg-soft theme-text-primary">${n.cat}</span>
-          <h3 class="text-sm font-extrabold text-white leading-snug">${n.title}</h3>
-          <p class="text-xs text-slate-400">${n.summary}</p>
-          <div class="text-[11px] font-bold text-sky-400 pt-1">คลิกอ่านสรุปเจาะลึก 5W1H →</div>
+
+      const items = activeNewsCat === 'ทั้งหมด'
+        ? currentNewsList
+        : currentNewsList.filter(n => n.cat === activeNewsCat);
+
+      gridEl.innerHTML = items.map(n => `
+        <div onclick="openNews5W1H(${n.id})" class="panel-subcard rounded-2xl p-4 space-y-2.5 hover:border-sky-500/60 transition cursor-pointer flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold theme-bg-soft theme-text-primary">${n.cat === 'กีฬา' ? '⚽ กีฬา' : n.cat}</span>
+              <span class="text-[10px] text-slate-500">${n.fetchedAt || 'ข่าวล่าสุดวันนี้'}</span>
+            </div>
+            <h3 class="text-sm font-extrabold text-white leading-snug">${n.title}</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">${n.summary}</p>
+          </div>
+          <div class="text-[11px] font-bold text-sky-400 pt-2 border-t border-slate-800/80 flex items-center justify-between">
+            <span>คลิกอ่านบทวิเคราะห์ 5W1H อย่างละเอียด</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </div>
         </div>
       `).join('');
     }
     function openNews5W1H(id) {
-      const news = NEWS_DATA.find(n => n.id === id);
+      const news = currentNewsList.find(n => n.id === id) || NEWS_POOL.find(n => n.id === id);
       if (!news) return;
       document.getElementById('newsModalCat').textContent = news.cat;
+      document.getElementById('newsModalTime').textContent = news.fetchedAt || 'อัปเดตล่าสุดวันนี้';
       document.getElementById('newsModalTitle').textContent = news.title;
       document.getElementById('newsModalSummary').textContent = news.summary;
       document.getElementById('newsModal5W1HGrid').innerHTML = Object.entries(news.w5h1).map(([k, v]) => `
-        <div class="panel-subcard rounded-xl p-3">
-          <div class="text-[10px] font-extrabold text-sky-400 uppercase">${k}</div>
-          <div class="text-xs text-slate-200 mt-0.5">${v}</div>
+        <div class="panel-subcard rounded-xl p-3.5 border border-slate-800">
+          <div class="text-[11px] font-extrabold text-sky-400">${k}</div>
+          <div class="text-xs text-slate-200 mt-1 leading-relaxed">${v}</div>
         </div>
       `).join('');
       openModalById('modalNews5W1H');
@@ -2485,7 +2984,7 @@
       renderNotesList();
     }
 
-    /* 19. DASHBOARD STATS & QA */
+    /* 19. DASHBOARD STATS & ADMIN PANEL (เฉพาะ adisakjurak181zx@gmail.com) */
     function updateDashboardStats() {
       if (!userData) return;
       document.getElementById('statSubjects').textContent = userData.subjects.length;
@@ -2496,19 +2995,53 @@
       document.getElementById('statGpax').textContent = computeOverallGpax().gpax;
     }
     function renderAdminUsersList() {
+      if (!isAdminUser()) return;
       const reg = getUsersRegistry();
-      const box = document.getElementById('adminUsersList');
+      const logs = getAccessLogs();
       const users = Object.values(reg);
-      if (!users.length) { box.innerHTML = `<div class="text-slate-400">ยังไม่มีบัญชีผู้ใช้ในระบบ</div>`; return; }
-      box.innerHTML = users.map(u => `
-        <div class="panel-subcard rounded-xl p-3 flex items-center justify-between">
-          <div>
-            <div class="font-bold text-white">${u.name} <span class="text-sky-400">(${u.email})</span></div>
-            <div class="text-[10px] text-slate-400">Provider: ${u.provider}</div>
+
+      document.getElementById('adminTotalUsersCount').textContent = users.length;
+      document.getElementById('adminGoogleUsersCount').textContent = users.filter(u => u.provider === 'Google').length;
+      document.getElementById('adminLoginLogsCount').textContent = logs.length;
+
+      const box = document.getElementById('adminUsersList');
+      if (!users.length) {
+        box.innerHTML = `<div class="text-slate-400">ยังไม่มีบัญชีผู้ใช้ในระบบ</div>`;
+      } else {
+        box.innerHTML = users.map(u => `
+          <div class="panel-subcard rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-white flex items-center gap-2">
+                <span>${u.name}</span>
+                <span class="text-sky-400">(${u.email})</span>
+                ${u.email === ADMIN_EMAIL ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px]">Admin</span>' : ''}
+              </div>
+              <div class="text-[10px] text-slate-400 mt-0.5">
+                ช่องทาง: <strong class="text-slate-200">${u.provider || 'Email'}</strong> • เข้าใช้งานล่าสุด: <strong class="text-emerald-300">${u.lastLogin || '-'}</strong> • จำนวนครั้ง: <strong class="text-amber-300">${u.loginCount || 1}</strong>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold self-start sm:self-center">Active</span>
           </div>
-          <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Active</span>
-        </div>
-      `).join('');
+        `).join('');
+      }
+
+      const logBox = document.getElementById('adminAccessLogsList');
+      if (logBox) {
+        if (!logs.length) {
+          logBox.innerHTML = `<div class="text-slate-400">ยังไม่มีประวัติการเข้าใช้งาน</div>`;
+        } else {
+          logBox.innerHTML = logs.map(l => `
+            <div class="panel-subcard rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+              <div class="truncate">
+                <span class="font-bold text-white">${l.name}</span>
+                <span class="text-sky-400 ml-1">${l.email}</span>
+                <span class="text-[10px] text-slate-400 ml-1">[${l.provider}]</span>
+              </div>
+              <span class="text-[10px] text-slate-400 shrink-0">${l.timestamp}</span>
+            </div>
+          `).join('');
+        }
+      }
     }
     function run100CycleQaStressTest() {
       const menus = getMenuDefinitions();
